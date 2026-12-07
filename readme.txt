@@ -3,7 +3,7 @@ Author URI: https://www.kadencewp.com/
 Author: Kadence
 Contributors: nexcess, reedyseth, highprrrr
 Tags: restrict pages, restrict posts, restrict access, membership, registration form, access control
-Requires at least: 6.0
+Requires at least: 6.6
 Requires PHP: 7.4
 Tested up to: 7.1
 Stable tag: 4.0.7
@@ -256,6 +256,9 @@ Go to the demo page to see examples:
 https://restrictcontentpro.com/tour/screenshots/
 
 == Changelog ==
+
+= TBD =
+* Tweak: Moved the build to Node 26 and upgraded @wordpress/scripts from 13 to 31, removed the unused build packages so a plain npm install works without --legacy-peer-deps, fixed the build script and the bin/update.js script for Node 26, and rebuilt the Content Upgrade Redirect block, which now loads WordPress's react-jsx-runtime script and raises the minimum required WordPress version from 6.0 to 6.6.
 
 = 4.0.7 =
 * Fix: Restored the recording of Stripe subscription renewals on accounts set to Stripe API version 2025-06-30.basil or newer, where paid members were expiring on their old date.
