@@ -1,5 +1,5 @@
 const { spawnSync } = require( 'child_process' );
-const { rmdirSync } = require( 'fs' );
+const { rmSync } = require( 'fs' );
 const tmp = require( 'tmp' );
 
 const REPO = 'git@github.com:stellarwp/restrict-content-pro.git';
@@ -31,7 +31,7 @@ function run( command, args, options ) {
     // Sinchronize the given branch with the current RC Files.
     run( 'rsync', ['-a', '--delete', `${tempDir}/core/`, './core'], { stdio: "inherit" } );
     // Delete the temporary folder that was created.
-    rmdirSync( tempDir, { recursive: true } );
+    rmSync( tempDir, { recursive: true, force: true } );
 
     print_success( 'Update completed' );
 })().catch( ( e ) => {

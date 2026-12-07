@@ -47,7 +47,6 @@
     "tmp": "^0.2.5",
     "typescript": "~5.3.3"
   },
-  "main": "Gruntfile.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "build": "wp-scripts build --output-path=core/build",
