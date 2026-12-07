@@ -257,6 +257,9 @@ https://restrictcontentpro.com/tour/screenshots/
 
 == Changelog ==
 
+= TBD =
+* Tweak: Raised the minimum required WordPress version from 6.0 to 6.6, because the Content Upgrade Redirect block now loads WordPress's react-jsx-runtime script.
+
 = 4.0.7 =
 * Fix: Restored the recording of Stripe subscription renewals on accounts set to Stripe API version 2025-06-30.basil or newer, where paid members were expiring on their old date.
 * Fix: Prevented Stripe subscription renewals from being recorded as new payments when a leftover pending payment was linked to the membership, so paid renewals extend the expiration date once instead of letting the membership expire.
