@@ -6,7 +6,7 @@ Tags: restrict pages, restrict posts, restrict access, membership, registration 
 Requires at least: 6.0
 Requires PHP: 7.4
 Tested up to: 7.1
-Stable tag: 4.0.7
+Stable tag: 4.0.8
 
 Kadence Memberships is a powerful WordPress membership plugin that gives you full control over who can and cannot view content on your WordPress site.
 
@@ -256,6 +256,11 @@ Go to the demo page to see examples:
 https://restrictcontentpro.com/tour/screenshots/
 
 == Changelog ==
+
+= 4.0.8 =
+* Security: Strengthened validation in the registration process.
+* Security: Added additional checks to the registration process.
+* Security: Improved verification in the payment settings.
 
 = 4.0.7 =
 * Fix: Restored the recording of Stripe subscription renewals on accounts set to Stripe API version 2025-06-30.basil or newer, where paid members were expiring on their old date.
