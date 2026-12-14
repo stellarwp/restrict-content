@@ -45,12 +45,12 @@ class RCP_Payment_Gateway_Stripe extends RCP_Payment_Gateway {
 
 		if ( $this->test_mode ) {
 
-			$this->secret_key      = isset( $rcp_options['stripe_test_secret'] ) ? trim( $rcp_options['stripe_test_secret'] ) : '';
+			$this->secret_key      = ( new RCP_Stripe_Secret_Key_Storage() )->get( 'test' );
 			$this->publishable_key = isset( $rcp_options['stripe_test_publishable'] ) ? trim( $rcp_options['stripe_test_publishable'] ) : '';
 
 		} else {
 
-			$this->secret_key      = isset( $rcp_options['stripe_live_secret'] ) ? trim( $rcp_options['stripe_live_secret'] ) : '';
+			$this->secret_key      = ( new RCP_Stripe_Secret_Key_Storage() )->get( 'live' );
 			$this->publishable_key = isset( $rcp_options['stripe_live_publishable'] ) ? trim( $rcp_options['stripe_live_publishable'] ) : '';
 
 		}
@@ -1574,11 +1574,11 @@ class RCP_Payment_Gateway_Stripe extends RCP_Payment_Gateway {
 			rcp_errors()->add( 'missing_card_name', __( 'The card holder name you have entered is invalid', 'rcp' ), 'register' );
 		}
 
-		if ( $this->test_mode && ( empty( $rcp_options['stripe_test_secret'] ) || empty( $rcp_options['stripe_test_publishable'] ) ) ) {
+		if ( $this->test_mode && ( '' === ( new RCP_Stripe_Secret_Key_Storage() )->get( 'test' ) || empty( $rcp_options['stripe_test_publishable'] ) ) ) {
 			rcp_errors()->add( 'missing_stripe_test_keys', __( 'Missing Stripe test keys. Please enter your test keys to use Stripe in Sandbox Mode.', 'rcp' ), 'register' );
 		}
 
-		if ( ! $this->test_mode && ( empty( $rcp_options['stripe_live_secret'] ) || empty( $rcp_options['stripe_live_publishable'] ) ) ) {
+		if ( ! $this->test_mode && ( '' === ( new RCP_Stripe_Secret_Key_Storage() )->get( 'live' ) || empty( $rcp_options['stripe_live_publishable'] ) ) ) {
 			rcp_errors()->add( 'missing_stripe_live_keys', __( 'Missing Stripe live keys. Please enter your live keys to use Stripe in Live Mode.', 'rcp' ), 'register' );
 		}
 

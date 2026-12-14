@@ -126,10 +126,10 @@ function rcp_tools_system_info_report() {
 
 				case 'stripe' :
 				case 'stripe_checkout' :
-					if ( ! empty( $rcp_options['stripe_test_secret'] ) && ! empty( $rcp_options['stripe_test_publishable'] ) ) {
+					if ( '' !== ( new RCP_Stripe_Secret_Key_Storage() )->get( 'test' ) && ! empty( $rcp_options['stripe_test_publishable'] ) ) {
 						$test_api = 'Set';
 					}
-					if ( ! empty( $rcp_options['stripe_live_secret'] ) && ! empty( $rcp_options['stripe_live_publishable'] ) ) {
+					if ( '' !== ( new RCP_Stripe_Secret_Key_Storage() )->get( 'live' ) && ! empty( $rcp_options['stripe_live_publishable'] ) ) {
 						$live_api = 'Set';
 					}
 					$additional_gateway_info .= '   Statement Descriptor:           ' . ( ! empty( $rcp_options['statement_descriptor'] ) ? $rcp_options['statement_descriptor'] . "\n" : "\n" );

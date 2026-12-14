@@ -512,7 +512,7 @@ function rcp_settings_page() {
 										<label for="rcp_settings[stripe_test_secret]"><?php _e( 'Test Secret Key', 'rcp' ); ?></label>
 									</th>
 									<td>
-										<input type="text" class="regular-text" id="rcp_settings[stripe_test_secret]" style="width: 300px;" name="rcp_settings[stripe_test_secret]" value="<?php echo isset( $rcp_options['stripe_test_secret'] ) ? esc_attr( $rcp_options['stripe_test_secret'] ) : ''; ?>" placeholder="sk_test_xxxxxxxx"/>
+										<input type="text" class="regular-text" id="rcp_settings[stripe_test_secret]" style="width: 300px;" name="rcp_settings[stripe_test_secret]" value="<?php echo esc_attr( ( new RCP_Stripe_Secret_Key_Storage() )->get_masked( 'test' ) ); ?>" placeholder="sk_test_xxxxxxxx"/>
 										<p class="description"><?php echo wp_kses_post( __( 'Enter your test secret key. Your API keys can be obtained from your <a href="https://dashboard.stripe.com/account/apikeys" target="_blank">Stripe account settings</a>.', 'rcp' ) ); ?></p>
 									</td>
 								</tr>
@@ -530,7 +530,7 @@ function rcp_settings_page() {
 										<label for="rcp_settings[stripe_live_secret]"><?php esc_html_e( 'Live Secret Key', 'rcp' ); ?></label>
 									</th>
 									<td>
-										<input type="text" class="regular-text" id="rcp_settings[stripe_live_secret]" style="width: 300px;" name="rcp_settings[stripe_live_secret]" value="<?php echo isset( $rcp_options['stripe_live_secret'] ) ? esc_attr( $rcp_options['stripe_live_secret'] ) : ''; ?>" placeholder="sk_live_xxxxxxxx"/>
+										<input type="text" class="regular-text" id="rcp_settings[stripe_live_secret]" style="width: 300px;" name="rcp_settings[stripe_live_secret]" value="<?php echo esc_attr( ( new RCP_Stripe_Secret_Key_Storage() )->get_masked( 'live' ) ); ?>" placeholder="sk_live_xxxxxxxx"/>
 										<p class="description"><?php esc_html_e( 'Enter your live secret key.', 'rcp' ); ?></p>
 									</td>
 								</tr>
@@ -1465,6 +1465,8 @@ function rcp_sanitize_settings( $data ) {
 			$data[ $field ] = trim( $data[ $field ] );
 		}
 	}
+
+	$data = ( new RCP_Stripe_Secret_Key_Storage() )->keep_masked( $data );
 
 	delete_transient( 'rcp_login_redirect_invalid' );
 

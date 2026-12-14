@@ -1843,7 +1843,7 @@ function rcp_stripe_update_billing_card( $member_id, $member_obj ) {
  *
  * @deprecated 3.2 Coupons are no longer synced.
  *
- * @param array $args
+ * @param array $args Arguments of the discount being created.
  *
  * @access      private
  * @since       2.1
@@ -1869,11 +1869,7 @@ function rcp_stripe_create_discount( $args ) {
 		require_once RCP_PLUGIN_DIR . 'core/includes/libraries/stripe/init.php';
 	}
 
-	if ( rcp_is_sandbox() ) {
-		$secret_key = isset( $rcp_options['stripe_test_secret'] ) ? trim( $rcp_options['stripe_test_secret'] ) : '';
-	} else {
-		$secret_key = isset( $rcp_options['stripe_live_secret'] ) ? trim( $rcp_options['stripe_live_secret'] ) : '';
-	}
+	$secret_key = ( new RCP_Stripe_Secret_Key_Storage() )->get();
 
 	if( empty( $secret_key ) ) {
 		return;
@@ -2003,19 +1999,8 @@ function rcp_stripe_create_discount( $args ) {
  *
  * @deprecated 3.2 Coupons are no longer synced.
  *
- * @param int $discount_id The id of the discount being updated
- * @param array $args The array of discount args
- *              array(
- *					'name',
- *					'description',
- *					'amount',
- *					'unit',
- *					'code',
- *					'status',
- *					'expiration',
- *					'max_uses',
- *					'subscription_id'
- *				)
+ * @param int   $discount_id The id of the discount being updated.
+ * @param array $args        The discount args: name, description, amount, unit, code, status, expiration, max_uses and subscription_id.
  *
  * @access      private
  * @since       2.1
@@ -2049,11 +2034,7 @@ function rcp_stripe_update_discount( $discount_id, $args ) {
 		return;
 	}
 
-	if ( rcp_is_sandbox() ) {
-		$secret_key = isset( $rcp_options['stripe_test_secret'] ) ? trim( $rcp_options['stripe_test_secret'] ) : '';
-	} else {
-		$secret_key = isset( $rcp_options['stripe_live_secret'] ) ? trim( $rcp_options['stripe_live_secret'] ) : '';
-	}
+	$secret_key = ( new RCP_Stripe_Secret_Key_Storage() )->get();
 
 	if( empty( $secret_key ) ) {
 		return;
@@ -2221,11 +2202,7 @@ function rcp_stripe_does_coupon_exists( $code ) {
 		require_once RCP_PLUGIN_DIR . 'core/includes/libraries/stripe/init.php';
 	}
 
-	if ( rcp_is_sandbox() ) {
-		$secret_key = isset( $rcp_options['stripe_test_secret'] ) ? trim( $rcp_options['stripe_test_secret'] ) : '';
-	} else {
-		$secret_key = isset( $rcp_options['stripe_live_secret'] ) ? trim( $rcp_options['stripe_live_secret'] ) : '';
-	}
+	$secret_key = ( new RCP_Stripe_Secret_Key_Storage() )->get();
 
 	if( empty( $secret_key ) ) {
 		return;
@@ -2267,11 +2244,7 @@ function rcp_stripe_get_card_details( $cards, $member_id, $member ) {
 		require_once RCP_PLUGIN_DIR . 'core/includes/libraries/stripe/init.php';
 	}
 
-	if ( rcp_is_sandbox() ) {
-		$secret_key = isset( $rcp_options['stripe_test_secret'] ) ? trim( $rcp_options['stripe_test_secret'] ) : '';
-	} else {
-		$secret_key = isset( $rcp_options['stripe_live_secret'] ) ? trim( $rcp_options['stripe_live_secret'] ) : '';
-	}
+	$secret_key = ( new RCP_Stripe_Secret_Key_Storage() )->get();
 
 	if( empty( $secret_key ) ) {
 		return $cards;
