@@ -261,6 +261,8 @@ https://restrictcontentpro.com/tour/screenshots/
 * Security: Strengthened validation in the registration process.
 * Security: Added additional checks to the registration process.
 * Security: Improved verification in the payment settings.
+* Security: Reinforced the protection of stored payment settings.
+* Tweak: Added the RCP_ENCRYPTION_KEY constant to set a custom encryption key in wp-config.php.
 
 = 4.0.7 =
 * Fix: Restored the recording of Stripe subscription renewals on accounts set to Stripe API version 2025-06-30.basil or newer, where paid members were expiring on their old date.
