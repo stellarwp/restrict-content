@@ -580,7 +580,8 @@ function rcp_send_registration_to_gateway() {
 	 */
 	global $rcp_payments_db;
 
-	$payment = $rcp_payments_db->get_payment( absint( sanitize_text_field( wp_unslash( $_POST['rcp_registration_payment_id'] ) ) ) );
+	$payment_id = absint( sanitize_text_field( wp_unslash( $_POST['rcp_registration_payment_id'] ) ) );
+	$payment    = $rcp_payments_db->get_payment( $payment_id );
 
 	if ( empty( $payment ) ) {
 		rcp_errors()->add( 'invalid_payment', __( 'Invalid payment. Please try again.', 'rcp' ), 'register' );
@@ -592,6 +593,30 @@ function rcp_send_registration_to_gateway() {
 		rcp_errors()->add( 'invalid_payment', __( 'Invalid payment. Please try again.', 'rcp' ), 'register' );
 
 		return;
+	}
+
+	/*
+	 * The form step validated the discount, but other registrations may have used it up since.
+	 * A registration with nothing due holds a use from here until its payment completes, is abandoned or fails.
+	 * A paid one can already be charged, and a completed one has already counted its use.
+	 */
+	$discount_code = ! empty( $payment->discount_code ) ? $payment->discount_code : '';
+
+	if ( '' !== $discount_code && isset( $payment->amount, $payment->status ) && (float) $payment->amount <= 0 && 'complete' !== $payment->status ) {
+		$discount = rcp_get_discount_by( 'code', $discount_code );
+
+		// A use held for an earlier code stays held, since a checkout started with that code can still complete the payment.
+		$held = $discount instanceof RCP_Discount && in_array( $discount->get_id(), rcp_get_payment_held_discount_ids( $payment_id ), true );
+
+		if ( ! $held ) {
+			if ( ! $discount instanceof RCP_Discount || ! $discount->is_valid( absint( $payment->object_id ) ) || ! $discount->consume_use() ) {
+				rcp_errors()->add( 'invalid_discount', __( 'The discount you entered is invalid', 'rcp' ), 'register' );
+
+				return;
+			}
+
+			$rcp_payments_db->add_meta( $payment_id, 'discount_use_recorded', $discount->get_id() );
+		}
 	}
 
 	// Process a paid membership.
@@ -1837,8 +1862,10 @@ function rcp_complete_registration( $payment_id ) {
 			// Record the usage of this discount code
 			$discount->store_for_user( $customer->get_user_id() );
 
-			// Increase the usage count for the code
-			$discount->increment_use_count();
+			// A held use is already counted. Removing the hold keeps it counted if the payment's status changes later.
+			if ( ! $rcp_payments_db->delete_meta( $payment_id, 'discount_use_recorded', $discount->get_id() ) ) {
+				$discount->increment_use_count();
+			}
 		}
 	}
 
@@ -1866,6 +1893,69 @@ function rcp_complete_registration( $payment_id ) {
 }
 
 add_action( 'rcp_update_payment_status_complete', 'rcp_complete_registration' );
+
+/**
+ * Removes the discount holds left on a completed payment, so a later abandon or fail keeps those uses counted.
+ *
+ * Covers holds for codes the payment no longer carries, and payments completed without completing a registration.
+ *
+ * @since 4.0.12
+ *
+ * @param int $payment_id ID of the completed payment.
+ *
+ * @return void
+ */
+function rcp_remove_completed_payment_discount_holds( int $payment_id ): void {
+	global $rcp_payments_db;
+
+	$rcp_payments_db->delete_meta( $payment_id, 'discount_use_recorded' );
+}
+
+// After rcp_complete_registration(), which counts the use held for the payment's own code.
+add_action( 'rcp_update_payment_status_complete', 'rcp_remove_completed_payment_discount_holds', 11 );
+
+/**
+ * Gets the IDs of the discount codes a registration payment holds a use of.
+ *
+ * @since 4.0.12
+ *
+ * @param int $payment_id Payment ID.
+ *
+ * @return int[] Discount IDs.
+ */
+function rcp_get_payment_held_discount_ids( int $payment_id ): array {
+	global $rcp_payments_db;
+
+	return array_values( array_filter( array_map( 'absint', (array) $rcp_payments_db->get_meta( $payment_id, 'discount_use_recorded' ) ) ) );
+}
+
+/**
+ * Gives back the discount uses held by a registration whose payment was never completed.
+ *
+ * @since 4.0.12
+ *
+ * @param int $payment_id ID of the payment that was abandoned or failed.
+ *
+ * @return void
+ */
+function rcp_release_unpaid_registration_discount_use( int $payment_id ): void {
+	global $rcp_payments_db;
+
+	foreach ( rcp_get_payment_held_discount_ids( $payment_id ) as $discount_id ) {
+		// Only the caller that removes the hold gives the use back.
+		if ( ! $rcp_payments_db->delete_meta( $payment_id, 'discount_use_recorded', $discount_id ) ) {
+			continue;
+		}
+
+		$discount = rcp_get_discount( $discount_id );
+
+		if ( $discount instanceof RCP_Discount ) {
+			$discount->decrement_use_count();
+		}
+	}
+}
+add_action( 'rcp_update_payment_status_abandoned', 'rcp_release_unpaid_registration_discount_use' );
+add_action( 'rcp_update_payment_status_failed', 'rcp_release_unpaid_registration_discount_use' );
 
 /**
  * Register a user account as an RCP member, assign a membership level,

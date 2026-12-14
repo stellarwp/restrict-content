@@ -824,7 +824,10 @@ function rcp_confirm_email_verification() {
 		return;
 	}
 
-	if ( rawurldecode( $_GET['rcp-verify-key'] ) != get_user_meta( $user->ID, 'rcp_pending_email_verification', true ) ) {
+	$key        = wp_unslash( $_GET['rcp-verify-key'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitizing would change the key before the exact match below.
+	$stored_key = get_user_meta( $user->ID, 'rcp_pending_email_verification', true );
+
+	if ( ! is_string( $key ) || ! is_string( $stored_key ) || '' === $stored_key || ! hash_equals( $stored_key, $key ) ) {
 		return;
 	}
 

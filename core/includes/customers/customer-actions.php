@@ -59,7 +59,7 @@ function rcp_set_pending_email_verification_key( $old_status, $new_status, $cust
 	}
 
 	// Set flag.
-	update_user_meta( $customer->get_user_id(), 'rcp_pending_email_verification', strtolower( md5( uniqid() ) ) );
+	update_user_meta( $customer->get_user_id(), 'rcp_pending_email_verification', wp_generate_password( 32, false ) );
 
 	// Send email.
 	rcp_send_email_verification( $customer->get_user_id() );

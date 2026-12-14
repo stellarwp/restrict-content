@@ -265,6 +265,11 @@ class RCP_Payment_Gateway_Stripe extends RCP_Payment_Gateway {
 			$this->handle_processing_error( $e );
 		}
 
+		// No webhook completes a setup intent later, so one that has not succeeded ends the signup here.
+		if ( isset( $payment_intent ) && 'setup_intent' === $payment_intent->object && 'succeeded' !== $payment_intent->status ) {
+			$this->handle_processing_error( new WP_Error( 'setup_intent_not_confirmed', __( 'Your card could not be verified. Please try again.', 'rcp' ) ) );
+		}
+
 		/**
 		 * Set up Stripe customer record and attach it to the membership.
 		 */
