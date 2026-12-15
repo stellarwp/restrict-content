@@ -26,7 +26,7 @@ if ( ! class_exists( 'Restrict_Content_Pro' ) ) :
 	 * @since 3.0
 	 */
 	final class Restrict_Content_Pro {
-		const VERSION = '4.0.11';
+		const VERSION = '4.0.12';
 
 		/**
 		 * Stores the base slug for the extension.
@@ -282,6 +282,7 @@ if ( ! class_exists( 'Restrict_Content_Pro' ) ) :
 
 			// Core.
 			require_once RCP_PLUGIN_DIR . 'core/includes/class-rcp-helper-cast.php';
+			require_once RCP_PLUGIN_DIR . 'core/includes/class-rcp-encryption.php';
 
 			// Components
 			require_once RCP_PLUGIN_DIR . 'core/includes/class-rcp-base-object.php';
@@ -417,6 +418,8 @@ if ( ! class_exists( 'Restrict_Content_Pro' ) ) :
 			// Stripe
 			require_once( RCP_PLUGIN_DIR . 'core/includes/gateways/class-rcp-payment-gateway-stripe.php' );
 			require_once( RCP_PLUGIN_DIR . 'core/includes/gateways/stripe/functions.php' );
+			require_once RCP_PLUGIN_DIR . 'core/includes/gateways/stripe/class-rcp-stripe-secret-key-storage.php';
+			require_once RCP_PLUGIN_DIR . 'core/includes/gateways/stripe/class-rcp-stripe-secret-key-hooks.php';
 
 			// @todo load this only when needed
 			require_once RCP_PLUGIN_DIR . 'core/includes/batch/v3/class-migrate-memberships.php';

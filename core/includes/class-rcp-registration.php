@@ -397,6 +397,8 @@ class RCP_Registration {
 
 		rcp_log( sprintf( 'Using recovered payment #%d for registration. Transaction type: %s.', $this->recovered_payment->id, $this->recovered_payment->transaction_type ) );
 
+		$this->allow_held_discount_uses( absint( $pending_payment_id ) );
+
 	}
 
 	/**
@@ -491,6 +493,37 @@ class RCP_Registration {
 		}
 
 		return 0;
+	}
+
+	/**
+	 * Lets the recovered payment keep the discount uses it holds, even when one is the code's last use.
+	 *
+	 * @since 4.0.12
+	 *
+	 * @param int $payment_id ID of the recovered payment.
+	 *
+	 * @return void
+	 */
+	protected function allow_held_discount_uses( int $payment_id ): void {
+		$held = rcp_get_payment_held_discount_ids( $payment_id );
+
+		if ( ! $held ) {
+			return;
+		}
+
+		add_filter(
+			'rcp_is_discount_maxed_out',
+			static function ( $is_maxed, $discount_id, $uses, $max ) use ( $held ) {
+				// The held use is already in the count, so the code is maxed out for everyone else.
+				if ( $is_maxed && in_array( absint( $discount_id ), $held, true ) && absint( $max ) > 0 && absint( $uses ) === absint( $max ) ) {
+					return false;
+				}
+
+				return $is_maxed;
+			},
+			10,
+			4
+		);
 	}
 
 	/**

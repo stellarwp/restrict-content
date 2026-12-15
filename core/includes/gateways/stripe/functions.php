@@ -111,11 +111,7 @@ function rcp_stripe_update_card_form_js() {
 		return;
 	}
 
-	if ( rcp_is_sandbox() ) {
-		$secret_key = trim( $rcp_options['stripe_test_secret'] );
-	} else {
-		$secret_key = trim( $rcp_options['stripe_live_secret'] );
-	}
+	$secret_key = ( new RCP_Stripe_Secret_Key_Storage() )->get();
 
 	if( ! class_exists( 'Stripe\Stripe' ) ) {
 		require_once RCP_PLUGIN_DIR . 'core/includes/libraries/stripe/init.php';
@@ -208,11 +204,7 @@ function rcp_stripe_update_membership_billing_card( $membership ) {
 
 	global $rcp_options;
 
-	if ( rcp_is_sandbox() ) {
-		$secret_key = trim( $rcp_options['stripe_test_secret'] );
-	} else {
-		$secret_key = trim( $rcp_options['stripe_live_secret'] );
-	}
+	$secret_key = ( new RCP_Stripe_Secret_Key_Storage() )->get();
 
 	if( ! class_exists( 'Stripe\Stripe' ) ) {
 		require_once RCP_PLUGIN_DIR . 'core/includes/libraries/stripe/init.php';
@@ -434,12 +426,13 @@ function rcp_stripe_is_three_decimal_currency( $currency = '' ) {
 	return apply_filters( 'rcp_stripe_is_three_decimal_currency', in_array( $currency, $three_decimal_currencies, true ), $currency );
 }
 
+// phpcs:disable Squiz.Commenting.FunctionCommentThrowTag.Missing -- Every exception is caught inside.
 /**
  * Get a membership's saved card details.
  *
- * @param array          $card_details
- * @param int            $membership_id
- * @param RCP_Membership $membership
+ * @param array          $card_details  Card details found so far, keyed by payment method ID.
+ * @param int            $membership_id ID of the membership.
+ * @param RCP_Membership $membership    Membership object.
  *
  * @since 3.2
  * @return array
@@ -456,11 +449,7 @@ function rcp_stripe_get_membership_card_details( $card_details, $membership_id, 
 		require_once RCP_PLUGIN_DIR . 'core/includes/libraries/stripe/init.php';
 	}
 
-	if ( rcp_is_sandbox() ) {
-		$secret_key = trim( $rcp_options['stripe_test_secret'] );
-	} else {
-		$secret_key = trim( $rcp_options['stripe_live_secret'] );
-	}
+	$secret_key = ( new RCP_Stripe_Secret_Key_Storage() )->get();
 
 	\Stripe\Stripe::setApiKey( $secret_key );
 
@@ -604,11 +593,7 @@ function rcp_stripe_get_user_saved_payment_methods( $user_id = 0 ) {
 			require_once RCP_PLUGIN_DIR . 'core/includes/libraries/stripe/init.php';
 		}
 
-		if ( rcp_is_sandbox() ) {
-			$secret_key = isset( $rcp_options['stripe_test_secret'] ) ? trim( $rcp_options['stripe_test_secret'] ) : '';
-		} else {
-			$secret_key = isset( $rcp_options['stripe_live_secret'] ) ? trim( $rcp_options['stripe_live_secret'] ) : '';
-		}
+		$secret_key = ( new RCP_Stripe_Secret_Key_Storage() )->get();
 
 		if ( empty( $secret_key ) ) {
 			throw new Exception( __( 'Missing Stripe secret key.', 'rcp' ) );
@@ -639,6 +624,7 @@ function rcp_stripe_get_user_saved_payment_methods( $user_id = 0 ) {
 	return $existing_payment_methods[ $user_id ];
 
 }
+// phpcs:enable Squiz.Commenting.FunctionCommentThrowTag.Missing
 
 /**
  * Sends a new user notification email when using the [register_form_stripe] shortcode.
@@ -686,7 +672,7 @@ add_action( 'rcp_stripe_signup', 'rcp_stripe_checkout_new_user_notification', 10
 /**
  * Cancel a Stripe membership by its subscription ID.
  *
- * @param string $payment_profile_id
+ * @param string $payment_profile_id Stripe subscription ID.
  *
  * @since 3.0
  * @return true|WP_Error True on success, WP_Error on failure.
@@ -699,11 +685,7 @@ function rcp_stripe_cancel_membership( $payment_profile_id ) {
 		require_once RCP_PLUGIN_DIR . 'core/includes/libraries/stripe/init.php';
 	}
 
-	if ( rcp_is_sandbox() ) {
-		$secret_key = trim( $rcp_options['stripe_test_secret'] );
-	} else {
-		$secret_key = trim( $rcp_options['stripe_live_secret'] );
-	}
+	$secret_key = ( new RCP_Stripe_Secret_Key_Storage() )->get();
 
 	\Stripe\Stripe::setApiKey( $secret_key );
 
@@ -957,11 +939,7 @@ function rcp_stripe_create_setup_intent_for_saved_card() {
 		require_once RCP_PLUGIN_DIR . 'core/includes/libraries/stripe/init.php';
 	}
 
-	if ( rcp_is_sandbox() ) {
-		$secret_key = trim( $rcp_options['stripe_test_secret'] );
-	} else {
-		$secret_key = trim( $rcp_options['stripe_live_secret'] );
-	}
+	$secret_key = ( new RCP_Stripe_Secret_Key_Storage() )->get();
 
 	\Stripe\Stripe::setApiKey( $secret_key );
 
@@ -1160,11 +1138,7 @@ function rcp_stripe_delete_saved_payment_method() {
 		require_once RCP_PLUGIN_DIR . 'core/includes/libraries/stripe/init.php';
 	}
 
-	if ( rcp_is_sandbox() ) {
-		$secret_key = trim( $rcp_options['stripe_test_secret'] );
-	} else {
-		$secret_key = trim( $rcp_options['stripe_live_secret'] );
-	}
+	$secret_key = ( new RCP_Stripe_Secret_Key_Storage() )->get();
 
 	\Stripe\Stripe::setApiKey( $secret_key );
 

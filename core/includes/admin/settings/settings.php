@@ -443,11 +443,10 @@ function rcp_settings_page() {
 										<?php
 										$stripe_connect_url = add_query_arg(
 											array(
-												'live_mode' => rawurlencode( (string) ( (int) ! rcp_is_sandbox() ) ),
-												'state' => rawurlencode( (string) str_pad( wp_rand( wp_rand(), PHP_INT_MAX ), 100, wp_rand(), STR_PAD_BOTH ) ),
-												'customer_site_url' => rawurlencode( admin_url( 'admin.php?page=rcp-settings' ) ),
+												'rcp-action' => 'stripe_connect',
+												'_wpnonce' => wp_create_nonce( 'rcp_stripe_connect' ),
 											),
-											'https://restrictcontentpro.com/?rcp_gateway_connect_init=stripe_connect'
+											admin_url( 'admin.php?page=rcp-settings' )
 										);
 
 										$stripe_connect_account_id = get_option( 'rcp_stripe_connect_account_id' );
@@ -513,7 +512,7 @@ function rcp_settings_page() {
 										<label for="rcp_settings[stripe_test_secret]"><?php _e( 'Test Secret Key', 'rcp' ); ?></label>
 									</th>
 									<td>
-										<input type="text" class="regular-text" id="rcp_settings[stripe_test_secret]" style="width: 300px;" name="rcp_settings[stripe_test_secret]" value="<?php echo isset( $rcp_options['stripe_test_secret'] ) ? esc_attr( $rcp_options['stripe_test_secret'] ) : ''; ?>" placeholder="sk_test_xxxxxxxx"/>
+										<input type="text" class="regular-text" id="rcp_settings[stripe_test_secret]" style="width: 300px;" name="rcp_settings[stripe_test_secret]" value="<?php echo esc_attr( ( new RCP_Stripe_Secret_Key_Storage() )->get_masked( 'test' ) ); ?>" placeholder="sk_test_xxxxxxxx"/>
 										<p class="description"><?php echo wp_kses_post( __( 'Enter your test secret key. Your API keys can be obtained from your <a href="https://dashboard.stripe.com/account/apikeys" target="_blank">Stripe account settings</a>.', 'rcp' ) ); ?></p>
 									</td>
 								</tr>
@@ -531,7 +530,7 @@ function rcp_settings_page() {
 										<label for="rcp_settings[stripe_live_secret]"><?php esc_html_e( 'Live Secret Key', 'rcp' ); ?></label>
 									</th>
 									<td>
-										<input type="text" class="regular-text" id="rcp_settings[stripe_live_secret]" style="width: 300px;" name="rcp_settings[stripe_live_secret]" value="<?php echo isset( $rcp_options['stripe_live_secret'] ) ? esc_attr( $rcp_options['stripe_live_secret'] ) : ''; ?>" placeholder="sk_live_xxxxxxxx"/>
+										<input type="text" class="regular-text" id="rcp_settings[stripe_live_secret]" style="width: 300px;" name="rcp_settings[stripe_live_secret]" value="<?php echo esc_attr( ( new RCP_Stripe_Secret_Key_Storage() )->get_masked( 'live' ) ); ?>" placeholder="sk_live_xxxxxxxx"/>
 										<p class="description"><?php esc_html_e( 'Enter your live secret key.', 'rcp' ); ?></p>
 									</td>
 								</tr>
@@ -1467,6 +1466,8 @@ function rcp_sanitize_settings( $data ) {
 		}
 	}
 
+	$data = ( new RCP_Stripe_Secret_Key_Storage() )->keep_masked( $data );
+
 	delete_transient( 'rcp_login_redirect_invalid' );
 
 	// Make sure the [login_form] short code is on the redirect page. Users get locked out if it is not.
@@ -1714,39 +1715,126 @@ function rcp_process_gateway_connect_completion() {
 		return;
 	}
 
+	$state = wp_unslash( $_GET['state'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Matched exactly against the state issued to this user.
+
+	if ( ! is_string( $state ) || ! rcp_save_stripe_connect_credentials( $state ) ) {
+		// translators: %s: Settings page URL.
+		$message = '<p>' . sprintf( wp_kses_post( __( 'There was an error getting your Stripe credentials. Please <a href="%s">try again</a>. If you continue to have this problem, please contact support.', 'rcp' ) ), esc_url( admin_url( 'admin.php?page=rcp-settings#payments' ) ) ) . '</p>';
+		wp_die( $message ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	}
+
+	wp_safe_redirect( esc_url_raw( admin_url( 'admin.php?page=rcp-settings#payments' ) ) );
+	exit;
+
+}
+add_action( 'admin_init', 'rcp_process_gateway_connect_completion' );
+
+/**
+ * Sends the current user to the Stripe Connect service to start a connection.
+ *
+ * @since 4.0.12
+ *
+ * @return void
+ */
+function rcp_process_stripe_connect_start() {
+	if ( ! current_user_can( 'rcp_manage_settings' ) ) {
+		wp_die( esc_html__( 'You do not have permission to connect Stripe', 'rcp' ), esc_html__( 'Error', 'rcp' ), array( 'response' => 403 ) );
+	}
+
+	if ( ! isset( $_GET['_wpnonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ), 'rcp_stripe_connect' ) ) {
+		wp_die( esc_html__( 'Nonce verification failed', 'rcp' ), esc_html__( 'Error', 'rcp' ), array( 'response' => 401 ) );
+	}
+
+	wp_redirect( rcp_create_stripe_connect_url() ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- The Stripe Connect service is on another host.
+	exit;
+}
+add_action( 'rcp_action_stripe_connect', 'rcp_process_stripe_connect_start' );
+
+/**
+ * Creates a new state for the current user and returns the Stripe Connect service URL that starts a connection with it.
+ *
+ * The service replaces a state it has already seen, so every connection needs a new one.
+ *
+ * @since 4.0.12
+ *
+ * @return string Stripe Connect service URL.
+ */
+function rcp_create_stripe_connect_url(): string {
+	$state = str_pad( (string) wp_rand( wp_rand(), PHP_INT_MAX ), 100, (string) wp_rand(), STR_PAD_BOTH );
+
+	set_transient( 'rcp_stripe_connect_state_' . get_current_user_id(), $state, DAY_IN_SECONDS );
+
+	return add_query_arg(
+		array(
+			'live_mode'         => rawurlencode( (string) ( (int) ! rcp_is_sandbox() ) ),
+			'state'             => rawurlencode( $state ),
+			'customer_site_url' => rawurlencode( admin_url( 'admin.php?page=rcp-settings' ) ),
+		),
+		'https://restrictcontentpro.com/?rcp_gateway_connect_init=stripe_connect'
+	);
+}
+
+/**
+ * Saves the Stripe API keys the Stripe Connect service returns for the state issued to the current user.
+ *
+ * @since 4.0.12
+ *
+ * @param string $state State sent back by the Stripe Connect service.
+ *
+ * @return bool Whether the keys were saved.
+ */
+function rcp_save_stripe_connect_credentials( string $state ): bool {
+	$transient    = 'rcp_stripe_connect_state_' . get_current_user_id();
+	$issued_state = get_transient( $transient );
+
+	if ( ! is_string( $issued_state ) || '' === $issued_state || ! hash_equals( $issued_state, $state ) ) {
+		return false;
+	}
+
 	$rcp_credentials_url = add_query_arg(
 		array(
 			'live_mode'         => rawurlencode( (string) ( (int) ! rcp_is_sandbox() ) ),
-			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			'state'             => rawurlencode( sanitize_text_field( wp_unslash( $_GET['state'] ) ) ),
+			'state'             => rawurlencode( $state ),
 			'customer_site_url' => rawurlencode( admin_url( 'admin.php?page=rcp-settings' ) ),
 		),
 		'https://restrictcontentpro.com/?rcp_gateway_connect_credentials=stripe_connect'
 	);
 
 	$response = wp_remote_get( esc_url_raw( $rcp_credentials_url ) );
+
 	if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) {
-		// translators: %s: Settings page URL.
-		$message = '<p>' . sprintf( wp_kses_post( __( 'There was an error getting your Stripe credentials. Please <a href="%s">try again</a>. If you continue to have this problem, please contact support.', 'rcp' ) ), esc_url( admin_url( 'admin.php?page=rcp-settings#payments' ) ) ) . '</p>';
-		wp_die( $message ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		return false;
 	}
 
-	$response = json_decode( $response['body'], true );
-	$data     = $response['data'];
+	$body = json_decode( wp_remote_retrieve_body( $response ), true );
+	$data = is_array( $body ) && ! empty( $body['success'] ) && isset( $body['data'] ) && is_array( $body['data'] ) ? $body['data'] : array();
+
+	$publishable_key = isset( $data['publishable_key'] ) && is_string( $data['publishable_key'] ) ? $data['publishable_key'] : '';
+	$secret_key      = isset( $data['secret_key'] ) && is_string( $data['secret_key'] ) ? $data['secret_key'] : '';
+	$account_id      = isset( $data['stripe_user_id'] ) && is_string( $data['stripe_user_id'] ) ? $data['stripe_user_id'] : '';
+
+	// Sandbox Mode can change while a connection is in progress, so the keys must match the mode they are saved under.
+	$mode = rcp_is_sandbox() ? 'test' : 'live';
+
+	if ( ! preg_match( '/^pk_' . $mode . '_\w+$/', $publishable_key ) || ! preg_match( '/^sk_' . $mode . '_\w+$/', $secret_key ) || ! preg_match( '/^acct_\w+$/', $account_id ) ) {
+		return false;
+	}
+
+	// A state completes one connection only.
+	delete_transient( $transient );
 
 	global $rcp_options;
 
-	if ( rcp_is_sandbox() ) {
-		$rcp_options['stripe_test_publishable'] = sanitize_text_field( $data['publishable_key'] );
-		$rcp_options['stripe_test_secret']      = sanitize_text_field( $data['secret_key'] );
+	if ( 'test' === $mode ) {
+		$rcp_options['stripe_test_publishable'] = $publishable_key;
+		$rcp_options['stripe_test_secret']      = $secret_key;
 	} else {
-		$rcp_options['stripe_live_publishable'] = sanitize_text_field( $data['publishable_key'] );
-		$rcp_options['stripe_live_secret']      = sanitize_text_field( $data['secret_key'] );
+		$rcp_options['stripe_live_publishable'] = $publishable_key;
+		$rcp_options['stripe_live_secret']      = $secret_key;
 	}
-	update_option( 'rcp_settings', $rcp_options );
-	update_option( 'rcp_stripe_connect_account_id', sanitize_text_field( $data['stripe_user_id'] ), false );
-	wp_safe_redirect( esc_url_raw( admin_url( 'admin.php?page=rcp-settings#payments' ) ) );
-	exit;
 
+	update_option( 'rcp_settings', $rcp_options );
+	update_option( 'rcp_stripe_connect_account_id', $account_id, false );
+
+	return true;
 }
-add_action( 'admin_init', 'rcp_process_gateway_connect_completion' );

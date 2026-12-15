@@ -219,11 +219,7 @@ class RCP_Discount extends Base_Object {
 	 * @return void
 	 */
 	public function increment_use_count() {
-		$this->use_count = $this->get_use_count() + 1;
-
-		rcp_update_discount( $this->get_id(), array(
-			'use_count' => $this->get_use_count()
-		) );
+		$this->change_stored_use_count( 1 );
 	}
 
 	/**
@@ -233,15 +229,77 @@ class RCP_Discount extends Base_Object {
 	 * @return void
 	 */
 	public function decrement_use_count() {
-		$this->use_count = $this->get_use_count() - 1;
+		$this->change_stored_use_count( -1 );
+	}
 
-		if ( $this->use_count < 0 ) {
-			$this->use_count = 0;
+	/**
+	 * Records one use of the discount code if it has uses left.
+	 *
+	 * The limit is checked against the stored count in the same query that increases it.
+	 *
+	 * @since 4.0.12
+	 *
+	 * @return bool Whether the use was recorded.
+	 */
+	public function consume_use(): bool {
+		if ( $this->change_stored_use_count( 1, true ) ) {
+			return true;
 		}
 
-		rcp_update_discount( $this->get_id(), array(
-			'use_count' => $this->get_use_count()
-		) );
+		// The stored count has reached the limit, unless the maxed-out filter says otherwise.
+		if ( $this->is_maxed_out() ) {
+			return false;
+		}
+
+		// Only the filter lets the count past its limit. A use given back since the first attempt is taken within it.
+		$at_limit = $this->get_max_uses() > 0 && $this->get_use_count() >= $this->get_max_uses();
+
+		return $this->change_stored_use_count( 1, ! $at_limit );
+	}
+
+	/**
+	 * Changes the stored use count in a single query, then reloads the count and limit into this object.
+	 *
+	 * @since 4.0.12
+	 *
+	 * @param int  $change       Amount to add to the stored count. A decrease never takes it below zero.
+	 * @param bool $within_limit Optional. Whether to change the count only while uses are left. Default false.
+	 *
+	 * @return bool Whether the stored count changed.
+	 */
+	private function change_stored_use_count( int $change, bool $within_limit = false ): bool {
+		global $wpdb;
+
+		$table = rcp_get_discounts_db_name();
+		$where = $change < 0 ? $wpdb->prepare( ' AND use_count >= %d', -$change ) : '';
+
+		if ( $within_limit ) {
+			$where .= ' AND ( max_uses = 0 OR use_count < max_uses )';
+		}
+
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery -- $table is the plugin's own table name and $where is built above.
+		$changed = $wpdb->query( $wpdb->prepare( "UPDATE {$table} SET use_count = use_count + %d, date_modified = %s WHERE id = %d{$where}", $change, gmdate( 'Y-m-d H:i:s' ), $this->get_id() ) );
+
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery -- $table is the plugin's own table name.
+		$stored = $wpdb->get_row( $wpdb->prepare( "SELECT use_count, max_uses FROM {$table} WHERE id = %d", $this->get_id() ), ARRAY_A );
+
+		if ( is_array( $stored ) ) {
+			$this->use_count = absint( $stored['use_count'] );
+			$this->max_uses  = absint( $stored['max_uses'] );
+		}
+
+		// The query class's own cache helpers are private, so clear its groups directly.
+		wp_cache_delete( $this->get_id(), 'rcp-discounts' );
+		wp_cache_set( 'last_changed', microtime(), 'rcp-discounts' );
+
+		if ( ! is_int( $changed ) || $changed < 1 ) {
+			return false;
+		}
+
+		/** This action is documented in core/includes/database/engine/class-query.php */
+		do_action( 'rcp_transition_discount_use_count', $this->use_count - $change, $this->use_count, $this->get_id() );
+
+		return true;
 	}
 
 	/**
